@@ -22,8 +22,8 @@ android {
         applicationId = "com.polovinkin.quicklaunch"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.1"
+        versionCode = 10
+        versionName = "1.2"
     }
 
     signingConfigs {
