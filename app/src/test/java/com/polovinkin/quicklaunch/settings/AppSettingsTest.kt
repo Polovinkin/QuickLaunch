@@ -17,6 +17,17 @@ class AppSettingsTest {
         assertFalse(AppSettings.isClipboardLinksEnabled(prefs))
     }
 
+    @Test fun calculatorEnabledByDefaultAndToggleable() {
+        val prefs = InMemoryPrefs()
+        assertTrue(AppSettings.isCalculatorEnabled(prefs))
+
+        AppSettings.setCalculatorEnabled(prefs, false)
+        assertFalse(AppSettings.isCalculatorEnabled(prefs))
+
+        AppSettings.setCalculatorEnabled(prefs, true)
+        assertTrue(AppSettings.isCalculatorEnabled(prefs))
+    }
+
     private class InMemoryPrefs : SharedPreferences {
         private val map = HashMap<String, Any?>()
 

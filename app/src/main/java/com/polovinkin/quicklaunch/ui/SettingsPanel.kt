@@ -25,6 +25,7 @@ class SettingsPanel(
     private val onOpenSystemSettings: () -> Unit,
 ) {
     private val clipboardSwitch: Switch = view.findViewById(R.id.setting_clipboard_switch)
+    private val calculatorSwitch: Switch = view.findViewById(R.id.setting_calculator_switch)
     private val usageStatus: TextView = view.findViewById(R.id.setting_usage_status)
     private val overlayStatus: TextView = view.findViewById(R.id.setting_overlay_status)
 
@@ -35,6 +36,12 @@ class SettingsPanel(
             val next = !clipboardSwitch.isChecked
             clipboardSwitch.isChecked = next
             AppSettings.setClipboardLinksEnabled(prefs, next)
+        }
+
+        view.findViewById<View>(R.id.setting_calculator_row).setOnClickListener {
+            val next = !calculatorSwitch.isChecked
+            calculatorSwitch.isChecked = next
+            AppSettings.setCalculatorEnabled(prefs, next)
         }
 
         view.findViewById<View>(R.id.setting_usage_row).setOnClickListener {
@@ -64,6 +71,7 @@ class SettingsPanel(
 
     fun refresh() {
         clipboardSwitch.isChecked = AppSettings.isClipboardLinksEnabled(prefs)
+        calculatorSwitch.isChecked = AppSettings.isCalculatorEnabled(prefs)
         usageStatus.setText(if (UsageSource.isGranted(app)) R.string.settings_status_on else R.string.settings_status_off)
         overlayStatus.setText(if (Settings.canDrawOverlays(app)) R.string.settings_status_on else R.string.settings_status_off)
     }
