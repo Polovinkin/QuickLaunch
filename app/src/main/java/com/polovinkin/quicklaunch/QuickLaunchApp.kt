@@ -10,6 +10,7 @@ import com.polovinkin.quicklaunch.clipboard.ClipboardLinkSource
 import com.polovinkin.quicklaunch.index.AppIndex
 import com.polovinkin.quicklaunch.launch.AppLauncher
 import com.polovinkin.quicklaunch.overlay.OverlayController
+import com.polovinkin.quicklaunch.suggest.Suggestions
 import com.polovinkin.quicklaunch.ui.IconLoader
 
 class QuickLaunchApp : Application() {
@@ -24,6 +25,8 @@ class QuickLaunchApp : Application() {
     /** App-scoped so its per-clip cache outlives the panel, which the overlay rebuilds on every show. */
     lateinit var clipboardLinks: ClipboardLinkSource
         private set
+    lateinit var suggestions: Suggestions
+        private set
 
     override fun onCreate() {
         val t0 = SystemClock.elapsedRealtimeNanos()
@@ -33,6 +36,7 @@ class QuickLaunchApp : Application() {
         launcher = AppLauncher(this, index)
         overlay = OverlayController(this)
         clipboardLinks = ClipboardLinkSource(this)
+        suggestions = Suggestions(this)
 
         // Cache load runs concurrently with LaunchActivity.onCreate; the activity waits a few ms at most.
         Bg.bg.post { index.loadCache() }

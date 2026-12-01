@@ -18,6 +18,10 @@
     <!-- Clipboard link row: shown first when the clipboard holds a URL. -->
     <string name="link_open">Open link</string>
 
+    <!-- Calculator row: Enter copies the result. -->
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+
     <!-- Fallback activity: offer the overlay permission. -->
     <string name="instant_mode_message">Opens faster in instant mode</string>
     <string name="instant_mode_action">Turn on</string>
@@ -34,6 +38,8 @@
     <string name="settings_section_search">Search</string>
     <string name="settings_clipboard_title">Clipboard links</string>
     <string name="settings_clipboard_subtitle">Offer to open copied links at the top of the list</string>
+    <string name="settings_calculator_title">Calculator</string>
+    <string name="settings_calculator_subtitle">Show math results at the top of the list</string>
     <string name="settings_section_permissions">Permissions</string>
     <string name="settings_instant_title">Instant mode</string>
     <string name="settings_instant_subtitle">Show instantly over other apps</string>

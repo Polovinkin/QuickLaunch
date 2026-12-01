@@ -30,6 +30,7 @@ It is not a home screen or launcher replacement, it is a small card that appears
 - **Split screen by drag.** Long-press a result and drag it to open it next to the current app.
 - **Long-press for more.** Hold a result for App info.
 - **Copied a link?** It shows up as the first row. Tap it or press Enter to open it.
+- **Quick math.** Type `3x3` or `(12+4)/2` and the answer is the first row. Tap it or press Enter to copy it.
 - **Big screens welcome.** A centered palette on tablets and foldables. Full width on phones.
 - **Private by design.** No internet permission. No analytics, no ads. App weight is about 100 KB.
 
