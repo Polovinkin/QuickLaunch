@@ -25,11 +25,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.polovinkin.quicklaunch.QuickLaunchApp
 import com.polovinkin.quicklaunch.R
-import com.polovinkin.quicklaunch.clipboard.ClipboardLinkSource
 import com.polovinkin.quicklaunch.index.AppEntry
 import com.polovinkin.quicklaunch.launch.LaunchResult
 import com.polovinkin.quicklaunch.search.Ranker
 import com.polovinkin.quicklaunch.search.TextNormalizer
+import com.polovinkin.quicklaunch.settings.AppSettings
 
 /**
  * The search UI, independent of how it is hosted. [LaunchActivity] hosts it in an activity window
@@ -67,8 +67,12 @@ class LauncherPanel(
     private val rowMenu = RowMenu(windowRoot.findViewById<FrameLayout>(R.id.root))
     private val card: View = windowRoot.findViewById(R.id.card)
     val input: EditText = windowRoot.findViewById(R.id.input)
+    private val divider: View = windowRoot.findViewById(R.id.divider)
+    private val body: View = windowRoot.findViewById(R.id.body)
     private val resultsView: ResultsView = windowRoot.findViewById(R.id.results)
     private val resultsScroll: ResultsScroll = windowRoot.findViewById(R.id.results_scroll)
+    private val settingsSeparator: View = windowRoot.findViewById(R.id.settings_separator)
+    private val settingsRow: View = windowRoot.findViewById(R.id.settings_row)
     private val emptyView: TextView = windowRoot.findViewById(R.id.empty)
     private val footer: View = windowRoot.findViewById(R.id.footer)
     private val footerMessage: TextView = windowRoot.findViewById(R.id.hint_bar)
@@ -79,7 +83,14 @@ class LauncherPanel(
         windowRoot.findViewById(R.id.usage_hint),
         R.drawable.ic_star, R.string.setup_usage_title, R.string.setup_usage_subtitle,
     )
-    private val prefs = app.getSharedPreferences("ql", android.content.Context.MODE_PRIVATE)
+    private val prefs = AppSettings.prefs(app)
+    private val settingsPanel = SettingsPanel(
+        app = app,
+        view = windowRoot.findViewById(R.id.settings_panel),
+        prefs = prefs,
+        onBack = { closeSettings() },
+        onOpenSystemSettings = { host.dismiss() },
+    )
 
     private val results = ArrayList<AppEntry>(Ranker.MAX_RESULTS)
     /** URL on the clipboard when the panel opened, offered as the first row while the query is empty. */
@@ -91,6 +102,7 @@ class LauncherPanel(
     private var launched = false
     private var active = false
     private var dragging = false
+    private var settingsOpen = false
     private var pinnedSectionShown = false
 
     private val iconCallback: (String, Bitmap) -> Unit = { key, bitmap -> resultsView.onIconLoaded(key, bitmap) }
@@ -103,6 +115,7 @@ class LauncherPanel(
         resultsView.onRowDrag = { entry, row -> startDrag(entry, row) }
         rowMenu.onAppInfo = { entry -> showAppInfo(entry) }
         resultsView.onPinClick = { entry, button -> togglePin(entry, button) }
+        settingsRow.setOnClickListener { openSettings() }
         windowRoot.setOnDragListener { _, event ->
             if (Log.isLoggable(QuickLaunchApp.TAG, Log.DEBUG)) {
                 Log.d(QuickLaunchApp.TAG, "drag event action=${event.action} result=${event.result} dragging=$dragging")
@@ -162,7 +175,7 @@ class LauncherPanel(
 
     /** The footer is shown only when the fallback activity offers instant mode. */
     private fun updateFooter() {
-        val visibility = if (footerMessageSet) View.VISIBLE else View.GONE
+        val visibility = if (footerMessageSet && !settingsOpen) View.VISIBLE else View.GONE
         if (footer.visibility != visibility) {
             footer.visibility = visibility
             ViewCompat.requestApplyInsets(windowRoot) // the row budget depends on it
@@ -209,8 +222,9 @@ class LauncherPanel(
         windowRoot.removeCallbacks(imeFallbackRunnable)
         link = null
         linkChecked = false
+        showSearchMode()
         index.listener = { onIndexChanged() }
-        updateFooter()
+        resultsScroll.scrollTo(0, 0)
         if (input.text.isNotEmpty()) input.setText("") else rerank()
         // Succeeds only if the window already has focus (a re-show); otherwise onWindowFocusGained retries.
         refreshLink()
@@ -226,6 +240,7 @@ class LauncherPanel(
 
     fun onHidden() {
         active = false
+        settingsOpen = false
         rowMenu.hide()
         dragging = false
         awaitingImeTimeoutScheduled = false
@@ -242,8 +257,17 @@ class LauncherPanel(
 
     // ---- Clipboard link -----------------------------------------------------------------------
 
-    /** Reads the clipboard once per show. A dropped drag or a refocus never re-reads. */
+    /** Reads the clipboard once per show when enabled. A dropped drag or a refocus never re-reads. */
     private fun refreshLink() {
+        if (!AppSettings.isClipboardLinksEnabled(prefs)) {
+            linkChecked = true
+            if (link != null) {
+                link = null
+                selected = 0
+                bindResults()
+            }
+            return
+        }
         val found = clipboard.currentLink()
         if (found == null && !windowRoot.hasWindowFocus()) return // not yet allowed to read; try again on focus
         linkChecked = true
@@ -268,7 +292,52 @@ class LauncherPanel(
         return n
     }
 
-    private fun bindResults() = resultsView.bind(visibleLink(), results, pinnedCount(), selected, iconCallback)
+    private fun bindResults() {
+        resultsView.bind(visibleLink(), results, pinnedCount(), selected, iconCallback)
+        val showSettings = query.isEmpty()
+        settingsRow.visibility = if (showSettings) View.VISIBLE else View.GONE
+        settingsSeparator.visibility = if (showSettings && (results.isNotEmpty() || visibleLink() != null)) View.VISIBLE else View.GONE
+    }
+
+    private fun openSettings() {
+        if (launched || settingsOpen) return
+        settingsOpen = true
+        rowMenu.hide()
+        imeWasVisible = false
+        awaitingImeTimeoutScheduled = false
+        windowRoot.removeCallbacks(imeFallbackRunnable)
+        KeyboardUtil.hideIme(input)
+        input.visibility = View.GONE
+        divider.visibility = View.GONE
+        body.visibility = View.GONE
+        footer.visibility = View.GONE
+        settingsPanel.refresh()
+        settingsPanel.view.visibility = View.VISIBLE
+        ViewCompat.requestApplyInsets(windowRoot)
+    }
+
+    private fun closeSettings() {
+        if (!settingsOpen) return
+        showSearchMode()
+        imeWasVisible = false
+        imeFallbackExpired = false
+        link = null
+        linkChecked = false
+        rerank()
+        refreshLink()
+        input.requestFocus()
+        KeyboardUtil.showImeInstantly(input)
+        ViewCompat.requestApplyInsets(windowRoot)
+    }
+
+    private fun showSearchMode() {
+        settingsOpen = false
+        settingsPanel.view.visibility = View.GONE
+        input.visibility = View.VISIBLE
+        divider.visibility = View.VISIBLE
+        body.visibility = View.VISIBLE
+        updateFooter()
+    }
 
     /** Rows the user can select: the link row plus app results. */
     private fun rowCount(): Int = (if (visibleLink() != null) 1 else 0) + results.size
@@ -323,7 +392,7 @@ class LauncherPanel(
             val ime: Insets = insets.getInsets(WindowInsetsCompat.Type.ime())
             // Back with the keyboard up hides the keyboard first; treat that as "cancel".
             val imeVisible = ime.bottom > 0
-            if (active && !dragging && imeWasVisible && !imeVisible) {
+            if (active && !dragging && !settingsOpen && imeWasVisible && !imeVisible) {
                 imeWasVisible = false
                 host.dismiss()
                 return@setOnApplyWindowInsetsListener insets
@@ -345,7 +414,7 @@ class LauncherPanel(
                 }
                 if (card.alpha < 1f) card.alpha = 1f
                 effectiveImeBottom = ime.bottom
-            } else if (active && !dragging && !imeFallbackExpired && !hardKeyboard) {
+            } else if (active && !dragging && !settingsOpen && !imeFallbackExpired && !hardKeyboard) {
                 val cachedIme = prefs.getInt(imeKey, 0)
                 if (cachedIme > 0) {
                     effectiveImeBottom = cachedIme
@@ -474,16 +543,36 @@ class LauncherPanel(
 
     // ---- Keys ----------------------------------------------------------------------------------
 
+    /** Handles Back from sub-surfaces (settings, row menu). Returns true if consumed without dismissing. */
+    fun handleBack(): Boolean {
+        if (settingsOpen) {
+            closeSettings()
+            return true
+        }
+        if (rowMenu.isShowing) {
+            rowMenu.hide()
+            return true
+        }
+        return false
+    }
+
     /** Returns true when the key was consumed. Call from the host's dispatchKeyEvent before super. */
     fun handleKey(event: KeyEvent): Boolean {
         val down = event.action == KeyEvent.ACTION_DOWN
+        if (settingsOpen) {
+            if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+                if (down) closeSettings()
+                return true
+            }
+            return false
+        }
         when (event.keyCode) {
             KeyEvent.KEYCODE_ENTER -> {
                 if (down && event.repeatCount == 0) launchSelected()
                 return true
             }
             KeyEvent.KEYCODE_BACK -> {
-                if (down) if (rowMenu.isShowing) rowMenu.hide() else host.dismiss()
+                if (down && !handleBack()) host.dismiss()
                 return true
             }
         }

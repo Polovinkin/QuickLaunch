@@ -16,4 +16,7 @@
     <color name="keycap_border">#1FFFFFFF</color>
     <color name="icon_placeholder">#2C2C2E</color>
     <color name="cursor">#F2F2F7</color>
+    <color name="switch_track_off">#29FFFFFF</color>
+    <color name="switch_track_on">#F2F2F7</color>
+    <color name="switch_thumb">#1E1E20</color>
 </resources>

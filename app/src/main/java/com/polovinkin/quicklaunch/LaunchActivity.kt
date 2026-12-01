@@ -8,6 +8,8 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.WindowManager
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.core.view.WindowCompat
 import com.polovinkin.quicklaunch.ui.KeyboardUtil
 import com.polovinkin.quicklaunch.ui.LauncherPanel
@@ -22,6 +24,7 @@ class LaunchActivity : Activity(), LauncherPanel.Host {
     private lateinit var panel: LauncherPanel
     private var imeShownOnce = false
     private var blurListener: Consumer<Boolean>? = null
+    private var backCallback: OnBackInvokedCallback? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,6 +33,13 @@ class LaunchActivity : Activity(), LauncherPanel.Host {
         panel = LauncherPanel(QuickLaunchApp.get(this), findViewById(R.id.root), this)
         offerInstantMode()
         panel.onShown()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val callback = OnBackInvokedCallback {
+                if (!panel.handleBack()) dismiss()
+            }
+            backCallback = callback
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+        }
     }
 
     private fun setupWindow() {
@@ -94,6 +104,9 @@ class LaunchActivity : Activity(), LauncherPanel.Host {
 
     override fun onDestroy() {
         panel.onHidden()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backCallback?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             blurListener?.let { windowManager.removeCrossWindowBlurEnabledListener(it) }
         }
