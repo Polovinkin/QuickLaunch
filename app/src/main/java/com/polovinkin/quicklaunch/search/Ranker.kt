@@ -81,23 +81,39 @@ object Ranker {
         return (popularity(e, now) * 1000f).toInt()
     }
 
+    /** Tiebreaker favoring a primary-label match over an identical alternate-locale match. */
+    private const val ALT_PENALTY = 1
+
     /**
      * Returns [NO_MATCH] or a score where the tier dominates and within-tier terms never exceed 999
      * ([Frecency.MAX_BOOST] + [PIN_BOOST] at most, before penalties).
      */
     private fun score(e: AppEntry, q: String, now: Long): Int {
-        val label = e.normLabel
         val boost = Frecency.boost(popularity(e, now)) + (if (e.pinOrder >= 0) PIN_BOOST else 0)
+        var best = scoreLabel(e.normLabel, e.words, e.initials, q, boost)
+        val alts = e.altSearchLabels
+        for (i in alts.indices) {
+            val alt = alts[i]
+            val s = scoreLabel(alt.norm, alt.words, alt.initials, q, boost)
+            if (s != NO_MATCH) {
+                val adjusted = s - ALT_PENALTY
+                if (adjusted > best) best = adjusted
+            }
+        }
+        return best
+    }
+
+    private fun scoreLabel(label: String, words: Array<String>, initials: String, q: String, boost: Int): Int {
         val lengthPenalty = label.length.coerceAtMost(200)
 
         if (label == q) return TIER_EXACT + boost - lengthPenalty
         if (q[q.length - 1] == ' ') return completeWord(label, q, boost, lengthPenalty)
         if (label.startsWith(q)) return TIER_PREFIX + boost - lengthPenalty
 
-        val wordIndex = wordPrefixIndex(e.words, q)
+        val wordIndex = wordPrefixIndex(words, q)
         if (wordIndex >= 0) return TIER_WORD_PREFIX + boost - wordIndex * 4 - lengthPenalty
 
-        if (q.length >= 2 && e.initials.startsWith(q)) return TIER_INITIALS + boost - lengthPenalty
+        if (q.length >= 2 && initials.startsWith(q)) return TIER_INITIALS + boost - lengthPenalty
 
         val sub = label.indexOf(q)
         if (sub >= 0) return TIER_SUBSTRING + boost - (sub * 4).coerceAtMost(400) - lengthPenalty

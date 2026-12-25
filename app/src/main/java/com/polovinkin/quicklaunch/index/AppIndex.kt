@@ -125,6 +125,7 @@ class AppIndex(context: Context) {
     }
 
     private fun enumerate(): List<AppEntry> {
+        val localized = LocalizedLabels(appContext)
         val out = ArrayList<AppEntry>(256)
         for (user in launcherApps.profiles) {
             val serial = userManager.getSerialNumberForUser(user)
@@ -142,7 +143,8 @@ class AppIndex(context: Context) {
                 if (component.packageName == ownPackage) continue
                 val label = info.label?.toString()?.trim().orEmpty()
                 if (label.isEmpty()) continue
-                out.add(AppEntry(serial, component, label, isWork, paused))
+                val alts = localized.resolve(info, label)
+                out.add(AppEntry(serial, component, label, isWork, paused, alts))
             }
         }
         out.sortWith(compareBy({ it.normLabel }, { it.isWork }))

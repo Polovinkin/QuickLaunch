@@ -3,6 +3,8 @@ package com.polovinkin.quicklaunch
 import android.app.Application
 import android.content.Context
 import android.content.pm.LauncherApps
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.SystemClock
 import android.os.UserHandle
 import android.util.Log
@@ -28,9 +30,12 @@ class QuickLaunchApp : Application() {
     lateinit var suggestions: Suggestions
         private set
 
+    private var localeTags: String = ""
+
     override fun onCreate() {
         val t0 = SystemClock.elapsedRealtimeNanos()
         super.onCreate()
+        localeTags = currentLocaleTags()
         index = AppIndex(this)
         icons = IconLoader(this, index)
         launcher = AppLauncher(this, index)
@@ -47,6 +52,18 @@ class QuickLaunchApp : Application() {
             Log.d(TAG, "app.onCreate took ${(SystemClock.elapsedRealtimeNanos() - t0) / 1000} us")
         }
     }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val next = currentLocaleTags()
+        if (next != localeTags) {
+            localeTags = next
+            index.revalidate(force = true)
+        }
+    }
+
+    private fun currentLocaleTags(): String =
+        Resources.getSystem().configuration.locales.toLanguageTags()
 
     private val packageCallback = object : LauncherApps.Callback() {
         override fun onPackageRemoved(packageName: String, user: UserHandle) = changed(packageName)

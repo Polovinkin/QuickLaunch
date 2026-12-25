@@ -9,8 +9,21 @@ import org.junit.Test
 class RankerTest {
     private val now = 1_700_000_000_000L
 
-    private fun app(label: String, work: Boolean = false, launches: Int = 0, pin: Int = -1): AppEntry {
-        val e = AppEntry(if (work) 10 else 0, ComponentName("pkg.${label.lowercase().replace(' ', '.')}", "Main"), label, work, false)
+    private fun app(
+        label: String,
+        work: Boolean = false,
+        launches: Int = 0,
+        pin: Int = -1,
+        alts: List<String> = emptyList(),
+    ): AppEntry {
+        val e = AppEntry(
+            if (work) 10 else 0,
+            ComponentName("pkg.${label.lowercase().replace(' ', '.')}", "Main"),
+            label,
+            work,
+            false,
+            alts,
+        )
         if (launches > 0) e.frecency = FrecencyEntry(launches.toFloat(), now)
         e.pinOrder = pin
         return e
@@ -173,5 +186,38 @@ class RankerTest {
 
     @Test fun camelCaseWordsStillMatchMultiToken() {
         assertEquals("WhatsApp", rank("whats app", app("WhatsApp"), app("Maps")).first())
+    }
+
+    @Test fun matchesAlternateLocaleLabel() {
+        val calc = app("Калькулятор", alts = listOf("Calculator"))
+        val settings = app("Настройки", alts = listOf("Settings"))
+        val maps = app("Карты", alts = listOf("Google Maps"))
+        val camera = app("Камера", alts = listOf("Camera"))
+
+        assertEquals(listOf("Калькулятор"), rank("calcu", calc, settings, maps, camera))
+        assertEquals(listOf("Калькулятор"), rank("кальк", calc, settings, maps, camera))
+        assertEquals(listOf("Настройки"), rank("settings", calc, settings, maps, camera))
+        assertEquals(listOf("Карты"), rank("maps", calc, settings, maps, camera))
+        assertEquals(listOf("Карты"), rank("gm", calc, settings, maps, camera))
+        assertEquals(listOf("Карты"), rank("maps ", calc, settings, maps, camera))
+        assertEquals(listOf("Настройки"), rank("sttgs", calc, settings, maps, camera))
+    }
+
+    @Test fun primaryMatchWinsTieOverIdenticalAlternateMatch() {
+        val nativeNotes = app("Notes")
+        val localizedNotes = app("Заметки", alts = listOf("Notes"))
+        assertEquals(listOf("Notes", "Заметки"), rank("notes", localizedNotes, nativeNotes))
+    }
+
+    @Test fun alternatePrefixStillBeatsPrimarySubstring() {
+        val calc = app("Калькулятор", alts = listOf("Calculator"))
+        val other = app("My Calculator Helper")
+        assertEquals("Калькулятор", rank("calcu", other, calc).first())
+    }
+
+    @Test fun alternateLabelRespectsFrecency() {
+        val nativeNotes = app("Notes")
+        val localizedNotes = app("Заметки", launches = 5, alts = listOf("Notes"))
+        assertEquals("Заметки", rank("notes", nativeNotes, localizedNotes).first())
     }
 }
